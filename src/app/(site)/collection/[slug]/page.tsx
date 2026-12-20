@@ -7,9 +7,16 @@ import { ProductPhoto } from "@/components/site/product-art";
 import { ProductCard } from "@/components/site/product-card";
 import { ProductEnquiryActions } from "@/components/site/product-enquiry-actions";
 import { ArrowLink } from "@/components/site/page-header";
+import { getVarietyProfile } from "@/lib/chikki-guides";
+import { getReviewsSnapshot } from "@/lib/google-reviews";
 import { getProductBySlug, listActiveProducts } from "@/lib/products";
 import { getSettings } from "@/lib/settings";
-import { pageMeta } from "@/lib/seo";
+import { pageMeta, productPrimaryImage } from "@/lib/seo";
+import {
+  breadcrumbSchema,
+  organizationSchema,
+  productSchema,
+} from "@/lib/structured-data";
 import { toLines } from "@/lib/text";
 
 interface PageProps {
@@ -48,16 +55,26 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!product || !product.active) {
     return { title: "Variety not found", robots: { index: false, follow: false } };
   }
+  const profile = getVarietyProfile(product.slug);
   const description = product.tastingNote
     ? `${product.description.replace(/\s+$/, "")} ${product.tastingNote}`
     : product.description;
 
+  const imageSrc = productPrimaryImage(product.slug, product.media);
+
   return pageMeta({
-    title: product.name,
+    title: profile ? `${product.name} (${profile.aliases[0]}) — Ahmedabad` : product.name,
     description: description.slice(0, 158),
     path: `/collection/${product.slug}`,
-    imageSrc: product.media[0]?.url ?? "/og",
-    imageAlt: product.media[0]?.alt ?? `${product.name} — GH Chikkis`,
+    imageSrc,
+    imageAlt: product.media[0]?.alt ?? `${product.name} — GH Chikkis Ahmedabad`,
+    keywords: [
+      product.name,
+      `${product.name} Ahmedabad`,
+      `${product.name} Gujarat`,
+      `pure jaggery ${product.name}`,
+      ...(profile ? [profile.gujaratiName, ...profile.aliases] : []),
+    ],
   });
 }
 
@@ -78,14 +95,16 @@ const ORDER_STEPS = [
 
 export default async function ProductPage({ params }: PageProps) {
   const { slug } = await params;
-  const [product, products, settings] = await Promise.all([
+  const [product, products, settings, reviews] = await Promise.all([
     getProductBySlug(slug),
     listActiveProducts(),
     getSettings(),
+    getReviewsSnapshot().catch(() => null),
   ]);
 
   if (!product || !product.active) notFound();
 
+  const profile = getVarietyProfile(product.slug);
   const related = products.filter((item) => item.slug !== product.slug).slice(0, 3);
   const primary = product.media[0];
   const hasVerifiedIngredients =
@@ -99,22 +118,22 @@ export default async function ProductPage({ params }: PageProps) {
     grams: option.grams,
   }));
 
-  const productSchema = {
+  const schemaGraph = {
     "@context": "https://schema.org",
-    "@type": "Product",
-    name: product.name,
-    description: product.description,
-    brand: { "@type": "Brand", name: "GH Chikkis" },
-    category: "Chikki",
-    countryOfOrigin: "IN",
-    ...(product.media.length > 0
-      ? { image: product.media.map((asset) => asset.url) }
-      : {}),
+    "@graph": [
+      organizationSchema({ business: settings.business, reviews }),
+      breadcrumbSchema([
+        { name: "Home", path: "/" },
+        { name: "Collection", path: "/collection" },
+        { name: product.name, path: `/collection/${product.slug}` },
+      ]),
+      productSchema(product, settings.business, reviews),
+    ],
   };
 
   return (
     <>
-      <JsonLd data={productSchema} />
+      <JsonLd data={schemaGraph} />
 
       <section className="container-page py-10 md:py-16">
         <nav aria-label="Breadcrumb" className="meta">
@@ -161,7 +180,9 @@ export default async function ProductPage({ params }: PageProps) {
           </div>
 
           <div>
-            <p className="eyebrow">Chikki variety</p>
+            <p className="eyebrow">
+              Chikki variety{profile ? ` · ${profile.gujaratiName}` : ""}
+            </p>
             <h1 className="display-l mt-4">{product.name}</h1>
             <p className="lede mt-5">{product.description}</p>
             {product.tastingNote ? (

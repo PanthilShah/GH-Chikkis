@@ -345,11 +345,6 @@ export async function deleteCustomer(id: string, actor: CustomerActor): Promise<
   if (!existing) throw new CustomerError("That customer could not be found.");
 
   const orderCount = await db.collection("orders").countDocuments({ customerId: id });
-  if (orderCount > 0) {
-    throw new CustomerError(
-      `${existing.name} has ${orderCount} ${orderCount === 1 ? "order" : "orders"}, so the profile cannot be deleted. Archive it instead — the order history stays linked.`,
-    );
-  }
 
   await db.collection("consents").deleteMany({ customerId: id });
   await collection.deleteOne({ _id: id });
@@ -358,7 +353,10 @@ export async function deleteCustomer(id: string, actor: CustomerActor): Promise<
     action: "customer.delete",
     entityType: "customer",
     entityId: id,
-    summary: `Deleted customer ${existing.name}`,
+    summary:
+      orderCount > 0
+        ? `Deleted customer ${existing.name} (${orderCount} ${orderCount === 1 ? "order" : "orders"} preserved with snapshot)`
+        : `Deleted customer ${existing.name}`,
   });
 }
 

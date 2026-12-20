@@ -36,7 +36,13 @@ export function EnquiryForm({
 }: {
   startedAt: string;
   whatsappHref: string | null;
-  productContext: { slug: string; packaging: string; label: string } | null;
+  productContext: {
+    slug: string;
+    packaging: string;
+    location?: string;
+    chikkiType?: string;
+    label: string;
+  } | null;
   formNote: string;
   turnstileSiteKey?: string;
   turnstileNonce?: string;
@@ -182,6 +188,12 @@ export function EnquiryForm({
         <>
           <input type="hidden" name="product" value={productContext.slug} />
           <input type="hidden" name="packaging" value={productContext.packaging} />
+          {productContext.location ? (
+            <input type="hidden" name="location" value={productContext.location} />
+          ) : null}
+          {productContext.chikkiType ? (
+            <input type="hidden" name="chikkiType" value={productContext.chikkiType} />
+          ) : null}
         </>
       ) : null}
 

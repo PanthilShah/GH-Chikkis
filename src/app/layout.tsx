@@ -3,7 +3,9 @@ import { Fraunces, Instrument_Sans } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { env } from "@/lib/env";
 import {
+  ALTERNATE_FEED_TYPES,
   BRAND_NAME,
+  GEO_META,
   SITE_DESCRIPTION,
   SITE_TITLE,
 } from "@/lib/seo";
@@ -36,23 +38,62 @@ export const metadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   applicationName: BRAND_NAME,
-  authors: [{ name: BRAND_NAME }],
+  category: "Food & Beverages",
+  referrer: "origin-when-cross-origin",
+  authors: [
+    { name: "Gopi Shah", url: `${env.appUrl}/our-story` },
+    { name: "Himani Shah", url: `${env.appUrl}/our-story` },
+  ],
   creator: BRAND_NAME,
   publisher: BRAND_NAME,
   formatDetection: { telephone: false },
+  manifest: "/manifest.webmanifest",
+  alternates: {
+    types: {
+      "text/markdown": [...ALTERNATE_FEED_TYPES["text/markdown"]],
+      "application/rss+xml": [...ALTERNATE_FEED_TYPES["application/rss+xml"]],
+      "application/json": [...ALTERNATE_FEED_TYPES["application/json"]],
+      "application/opensearchdescription+xml": [
+        ...ALTERNATE_FEED_TYPES["application/opensearchdescription+xml"],
+      ],
+    },
+  },
   keywords: [
     "GH Chikkis",
-    "chikki Ahmedabad",
-    "handmade chikki",
+    "best chikki in Ahmedabad",
+    "homemade chikki Ahmedabad",
+    "best chikki in Gujarat",
+    "handmade chikki India",
+    "pure jaggery chikki",
     "gud chikki",
+    "cow ghee chikki",
+    "no refined sugar chikki",
     "groundnut chikki",
-    "til chikki",
+    "sing chikki Ahmedabad",
+    "white til chikki",
+    "black til chikki",
+    "dry fruit chikki",
+    "coconut chikki",
     "mamra chikki",
+    "daliya chikki",
+    "Paldi Ahmedabad chikki",
     "corporate gifting Ahmedabad",
+    "Diwali chikki gift box",
+    "Uttarayan til chikki",
   ],
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  other: {
+    ...GEO_META,
   },
 };
 

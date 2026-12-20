@@ -1,7 +1,13 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { NextRequest } from "next/server";
 import { ImageResponse } from "next/og";
 import { brandLogoSrc } from "@/lib/brand";
+import {
+  getLocationGuide,
+  getTypeGuide,
+  getVarietyProfile,
+} from "@/lib/chikki-guides";
 import { BRAND_COUPLET, BRAND_NAME, BRAND_TAGLINE } from "@/lib/seo";
 
 export const revalidate = 86400;
@@ -22,13 +28,41 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 };
 
 const ROOT = process.cwd();
-
-/** Only ever joined with a filename from `brandLogoSrc()`, so the scan stays scoped to public/brand. */
 const BRAND_DIR = path.join(ROOT, "public", "brand");
 
+const PRODUCT_PHOTOS = new Set([
+  "groundnut-chikki",
+  "white-til-chikki",
+  "black-til-chikki",
+  "dry-fruit-chikki",
+  "coconut-chikki",
+  "mamra-chikki",
+  "daliya-chikki",
+]);
+
+function resolveHeroPhotoPath(varietySlug?: string, typeSlug?: string): string {
+  if (varietySlug && PRODUCT_PHOTOS.has(varietySlug)) {
+    return path.join(ROOT, "public", "products", `${varietySlug}.jpg`);
+  }
+  if (typeSlug === "diwali-festive-gifting" || typeSlug === "corporate-gifting") {
+    return path.join(ROOT, "public", "gifting", "royal-maroon-octagonal-box.jpg");
+  }
+  if (typeSlug === "wedding-favors") {
+    return path.join(ROOT, "public", "gifting", "lotus-blush-box-ribbon.jpg");
+  }
+  return path.join(ROOT, "public", "products", "groundnut-chikki.jpg");
+}
+
 async function jpegDataUrl(absolute: string): Promise<string> {
-  const buffer = await readFile(absolute);
-  return `data:image/jpeg;base64,${buffer.toString("base64")}`;
+  try {
+    const buffer = await readFile(absolute);
+    return `data:image/jpeg;base64,${buffer.toString("base64")}`;
+  } catch {
+    const fallback = await readFile(
+      path.join(ROOT, "public", "products", "groundnut-chikki.jpg"),
+    );
+    return `data:image/jpeg;base64,${fallback.toString("base64")}`;
+  }
 }
 
 /** The Owner's artwork is optional, so a missing file must not break previews. */
@@ -46,13 +80,54 @@ async function logoDataUrl(): Promise<string | null> {
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const { searchParams } = request.nextUrl;
+  const varietyParam = searchParams.get("variety")?.trim() ?? "";
+  const locationParam = searchParams.get("location")?.trim() ?? "";
+  const typeParam = searchParams.get("type")?.trim() ?? "";
+
+  const variety = varietyParam ? getVarietyProfile(varietyParam) : undefined;
+  const location = locationParam ? getLocationGuide(locationParam) : undefined;
+  const typeGuide = typeParam ? getTypeGuide(typeParam) : undefined;
+
+  const eyebrowText = location
+    ? `HANDMADE CHIKKI · ${location.shortName.toUpperCase()}`
+    : typeGuide
+      ? `GH CHIKKIS · ${typeGuide.name.toUpperCase()}`
+      : "HANDMADE CHIKKI · AHMEDABAD";
+
+  const headlineText =
+    variety && location
+      ? `${variety.name} in ${location.shortName}`
+      : variety
+        ? variety.name
+        : location
+          ? `Best Chikki in ${location.shortName}`
+          : typeGuide
+            ? typeGuide.name
+            : BRAND_TAGLINE;
+
+  const sublineText =
+    variety?.defaultTastingNote ||
+    (location ? location.deliveryMethod : undefined) ||
+    (typeGuide ? typeGuide.whyThisType : undefined) ||
+    BRAND_COUPLET;
+
+  const footerText = location
+    ? `Pure jaggery & Amul cow ghee · ${location.regionLabel}`
+    : "Pure jaggery & Amul cow ghee · Zero refined sugar · Bulk & festive gifting";
+
   const [fonts, photo, logo] = await Promise.all([
     Promise.all([
       readFile(path.join(ROOT, "src", "assets", "fonts", "NotoSans-Regular.ttf")),
       readFile(path.join(ROOT, "src", "assets", "fonts", "NotoSans-SemiBold.ttf")),
     ]),
-    jpegDataUrl(path.join(ROOT, "public", "products", "groundnut-chikki.jpg")),
+    jpegDataUrl(
+      resolveHeroPhotoPath(
+        variety?.slug ?? location?.recommendedSlugs[0] ?? typeGuide?.recommendedSlugs[0],
+        typeGuide?.slug,
+      ),
+    ),
     logoDataUrl(),
   ]);
 
@@ -76,22 +151,22 @@ export async function GET() {
               alignItems: "center",
               gap: 14,
               color: BRASS,
-              fontSize: 22,
-              letterSpacing: 6,
+              fontSize: 20,
+              letterSpacing: 4,
             }}
           >
             <div
               style={{
-                width: 16,
-                height: 16,
+                width: 14,
+                height: 14,
                 backgroundColor: BRASS,
                 transform: "rotate(45deg)",
               }}
             />
-            HANDMADE CHIKKI · AHMEDABAD
+            {eyebrowText}
           </div>
 
-          {logo ? (
+          {logo && !variety && !location && !typeGuide ? (
             <div
               style={{
                 display: "flex",
@@ -112,12 +187,10 @@ export async function GET() {
             <div
               style={{
                 display: "flex",
-                marginTop: 26,
-                fontSize: 104,
+                marginTop: 28,
+                fontSize: 32,
                 fontWeight: 600,
-                lineHeight: 1,
-                color: INK,
-                letterSpacing: -3,
+                color: INK_SOFT,
               }}
             >
               {BRAND_NAME}
@@ -127,40 +200,42 @@ export async function GET() {
           <div
             style={{
               display: "flex",
-              marginTop: 20,
-              fontSize: 40,
+              marginTop: 18,
+              fontSize: headlineText.length > 28 ? 42 : 52,
               fontWeight: 600,
-              color: OLIVE,
+              lineHeight: 1.12,
+              color: variety || location || typeGuide ? INK : OLIVE,
             }}
           >
-            {BRAND_TAGLINE}
+            {headlineText}
           </div>
 
           <div
             style={{
               display: "flex",
-              marginTop: 12,
-              fontSize: 25,
+              marginTop: 16,
+              fontSize: 24,
+              lineHeight: 1.4,
               color: INK_SOFT,
             }}
           >
-            {BRAND_COUPLET}
+            {sublineText.slice(0, 120)}
           </div>
 
-          <div style={{ display: "flex", marginTop: "auto", paddingTop: 30 }}>
+          <div style={{ display: "flex", marginTop: "auto", paddingTop: 26 }}>
             <div style={{ width: "100%", height: 2, backgroundColor: LINE }} />
           </div>
 
           <div
             style={{
               display: "flex",
-              marginTop: 20,
-              fontSize: 25,
+              marginTop: 18,
+              fontSize: 22,
               color: INK_SOFT,
-              lineHeight: 1.45,
+              lineHeight: 1.4,
             }}
           >
-            Seven varieties made by hand · Bulk & festive gifting
+            {footerText}
           </div>
         </div>
 

@@ -2,25 +2,64 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/site/page-header";
 import { ProductCard } from "@/components/site/product-card";
+import { JsonLd } from "@/components/site/json-ld";
 import { contentText, getPublishedContent } from "@/lib/content";
+import { getReviewsSnapshot } from "@/lib/google-reviews";
 import { listActiveProducts } from "@/lib/products";
-import { pageMeta } from "@/lib/seo";
+import { getSettings } from "@/lib/settings";
+import { absoluteUrl, pageMeta } from "@/lib/seo";
+import {
+  breadcrumbSchema,
+  organizationSchema,
+  productListSchema,
+} from "@/lib/structured-data";
 
 export const metadata: Metadata = pageMeta({
   title: "Chikki Collection",
   description:
-    "Seven handmade chikki varieties from Ahmedabad — groundnut, white and black til, dry fruit, coconut, mamra and daliya. Prices are shared directly.",
+    "Seven handmade chikki varieties from Paldi, Ahmedabad — groundnut, white and black til, dry fruit, coconut, mamra and daliya. Made with pure jaggery and Amul cow ghee; prices shared directly.",
   path: "/collection",
+  keywords: [
+    "GH Chikkis collection",
+    "handmade chikki varieties Ahmedabad",
+    "groundnut til dry fruit coconut mamra daliya chikki",
+    "pure jaggery chikki Gujarat",
+  ],
 });
 
 export default async function CollectionPage() {
-  const [content, products] = await Promise.all([
+  const [content, products, settings, reviews] = await Promise.all([
     getPublishedContent("collection"),
     listActiveProducts(),
+    getSettings(),
+    getReviewsSnapshot().catch(() => null),
   ]);
+
+  const schemaGraph = {
+    "@context": "https://schema.org",
+    "@graph": [
+      organizationSchema({ business: settings.business, reviews }),
+      breadcrumbSchema([
+        { name: "Home", path: "/" },
+        { name: "Chikki Collection", path: "/collection" },
+      ]),
+      {
+        "@type": "CollectionPage",
+        name: "GH Chikkis Collection — Seven Handmade Varieties",
+        description: contentText(content, "intro"),
+        url: absoluteUrl("/collection"),
+        inLanguage: "en-IN",
+      },
+      ...(products.length > 0
+        ? [productListSchema("GH Chikkis Varieties", products)]
+        : []),
+    ],
+  };
 
   return (
     <>
+      <JsonLd data={schemaGraph} />
+
       <PageHeader
         eyebrow={contentText(content, "eyebrow")}
         title={contentText(content, "title")}

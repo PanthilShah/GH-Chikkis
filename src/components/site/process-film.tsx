@@ -10,17 +10,6 @@ interface Step {
   note?: string;
 }
 
-interface ChapterMedia {
-  video?: string;
-  poster: string;
-}
-
-// The cook chapter plays real footage; the rest keep their illustration until
-// a clip arrives. Dropping a `video` here is all a stage needs to become film.
-const CHAPTER_MEDIA: Record<number, ChapterMedia> = {
-  0: { video: "/process/cook.mp4", poster: "/process/cook-poster.webp" },
-};
-
 const RUNWAY = 1.25;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -36,7 +25,6 @@ const getReducedServer = () => false;
 export function ProcessFilm({ steps }: { steps: Step[] }) {
   const wrapRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const layerRefs = useRef<(HTMLDivElement | null)[]>([]);
   const paneRefs = useRef<(HTMLDivElement | null)[]>([]);
   const backdropRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -124,16 +112,6 @@ export function ProcessFilm({ steps }: { steps: Step[] }) {
         }
       }
 
-      const video = videoRef.current;
-      if (video) {
-        const onScreen = rect.bottom > -vh * 0.5 && rect.top < vh * 1.5;
-        if (idx === 0 && onScreen) {
-          if (video.paused) void video.play().catch(() => {});
-        } else if (!video.paused) {
-          video.pause();
-        }
-      }
-
       if (hintRef.current) hintRef.current.style.opacity = render > 0.06 ? "0" : "1";
     };
     raf = requestAnimationFrame(tick);
@@ -159,16 +137,7 @@ export function ProcessFilm({ steps }: { steps: Step[] }) {
           >
             <div className="flex items-center gap-5 sm:flex-col sm:items-start sm:gap-4">
               <span className="meta tabular-nums">0{index + 1}</span>
-              {CHAPTER_MEDIA[index] ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={CHAPTER_MEDIA[index].poster}
-                  alt=""
-                  className="w-[6.5rem] shrink-0 rounded-xl object-cover sm:w-[7.75rem]"
-                />
-              ) : (
-                <ProcessArt step={index} className="w-[6.5rem] shrink-0 sm:w-[7.75rem]" />
-              )}
+              <ProcessArt step={index} className="w-[6.5rem] shrink-0 sm:w-[7.75rem]" />
             </div>
             <div>
               <h2 className="display-m text-[clamp(1.6rem,3vw,2.2rem)]">{step.title}</h2>
@@ -197,76 +166,40 @@ export function ProcessFilm({ steps }: { steps: Step[] }) {
           pointer.current.y = ((event.clientY - rect.top) / Math.max(rect.height, 1) - 0.5) * 2;
         }}
       >
-        {steps.map((step, index) => {
-          const media = CHAPTER_MEDIA[index];
-          return (
-            <div
-              key={step.title}
-              ref={(el) => {
-                layerRefs.current[index] = el;
-              }}
-              className="absolute inset-0 opacity-0 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              aria-hidden="true"
-            >
-              <div className="absolute inset-0 overflow-hidden">
-                <div
-                  ref={(el) => {
-                    backdropRefs.current[index] = el;
-                  }}
-                  className="h-full w-full scale-[1.14] will-change-transform"
-                >
-                  {media ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={media.poster}
-                      alt=""
-                      className="h-full w-full object-cover blur-2xl brightness-[0.4] saturate-[0.9]"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="h-full w-full bg-[radial-gradient(ellipse_at_50%_35%,#3a3325_0%,#221d16_60%,#171310_100%)]" />
-                  )}
-                </div>
-              </div>
-
+        {steps.map((step, index) => (
+          <div
+            key={step.title}
+            ref={(el) => {
+              layerRefs.current[index] = el;
+            }}
+            className="absolute inset-0 opacity-0 transition-opacity duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            aria-hidden="true"
+          >
+            <div className="absolute inset-0 overflow-hidden">
               <div
-                className={cn(
-                  "absolute inset-0 overflow-hidden",
-                  media
-                    ? "md:inset-auto md:top-1/2 md:right-[7%] md:h-[84vh] md:aspect-[480/854] md:w-auto md:-translate-y-1/2 md:rounded-[1.75rem] md:ring-1 md:ring-brass/30 md:shadow-[0_50px_140px_-50px_rgba(0,0,0,0.9)]"
-                    : "grid place-items-center md:inset-auto md:right-[8%] md:top-1/2 md:h-[68vh] md:w-[34vw] md:max-w-[30rem] md:-translate-y-1/2",
-                )}
+                ref={(el) => {
+                  backdropRefs.current[index] = el;
+                }}
+                className="h-full w-full scale-[1.14] will-change-transform"
               >
-                <div
-                  ref={(el) => {
-                    paneRefs.current[index] = el;
-                  }}
-                  className="h-full w-full will-change-transform"
-                >
-                  {media ? (
-                    <video
-                      ref={videoRef}
-                      src={media.video}
-                      poster={media.poster}
-                      autoPlay
-                      muted
-                      loop
-                      playsInline
-                      preload="metadata"
-                      aria-hidden="true"
-                      tabIndex={-1}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="film-scene grid h-full w-full place-items-center">
-                      <ProcessArt step={index} decorative className="w-[min(64vw,18rem)] md:w-full" />
-                    </div>
-                  )}
+                <div className="h-full w-full bg-[radial-gradient(ellipse_at_50%_35%,#3a3325_0%,#221d16_60%,#171310_100%)]" />
+              </div>
+            </div>
+
+            <div className="absolute inset-0 grid place-items-center overflow-hidden md:inset-auto md:right-[8%] md:top-1/2 md:h-[68vh] md:w-[34vw] md:max-w-[30rem] md:-translate-y-1/2">
+              <div
+                ref={(el) => {
+                  paneRefs.current[index] = el;
+                }}
+                className="h-full w-full will-change-transform"
+              >
+                <div className="film-scene grid h-full w-full place-items-center">
+                  <ProcessArt step={index} decorative className="w-[min(64vw,18rem)] md:w-full" />
                 </div>
               </div>
             </div>
-          );
-        })}
+          </div>
+        ))}
 
         <div
           className="pointer-events-none absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(23,19,16,0.82)_0%,rgba(23,19,16,0.38)_44%,rgba(23,19,16,0)_70%)] md:block"

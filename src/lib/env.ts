@@ -17,26 +17,49 @@ function mongoDbName(): string {
   }
 }
 
-// Canonical origin, in priority order: the value the owner configured, then the
-// production URL Vercel exposes at build time, then the deployment URL. Without
-// this the sitemap, robots and every og:url ship "localhost" to Google.
-function appUrl(): string {
-  const explicit = clean(process.env.APP_URL);
-  const candidate =
-    explicit ||
-    clean(process.env.VERCEL_PROJECT_PRODUCTION_URL) ||
-    clean(process.env.VERCEL_URL);
+const CANONICAL_PRODUCTION_URL = "https://www.ghchikkis.com";
+
+export function resolveAppUrl(envVars: Record<string, string | undefined> = process.env): string {
+  const prod = envVars.NODE_ENV === "production";
+  const explicit = clean(envVars.APP_URL);
+  if (explicit) {
+    const withScheme = /^https?:\/\//.test(explicit) ? explicit : `https://${explicit}`;
+    const normalised =
+      prod && withScheme.startsWith("http://") && !withScheme.includes("localhost")
+        ? withScheme.replace(/^http:/, "https:")
+        : withScheme;
+    return normalised.replace(/\/$/, "");
+  }
+
+  const vercelEnv = clean(envVars.VERCEL_ENV);
+  const vercelProdUrl = clean(envVars.VERCEL_PROJECT_PRODUCTION_URL);
+  const vercelUrl = clean(envVars.VERCEL_URL);
+
+  if (vercelEnv === "production" || (!vercelEnv && prod)) {
+    if (vercelProdUrl && !vercelProdUrl.endsWith(".vercel.app")) {
+      const withScheme = /^https?:\/\//.test(vercelProdUrl)
+        ? vercelProdUrl
+        : `https://${vercelProdUrl}`;
+      return withScheme.replace(/^http:/, "https:").replace(/\/$/, "");
+    }
+    return CANONICAL_PRODUCTION_URL;
+  }
+
+  const candidate = vercelProdUrl || vercelUrl;
   if (!candidate) return "http://localhost:3000";
   const withScheme = /^https?:\/\//.test(candidate)
     ? candidate
     : `https://${candidate}`;
-  // Vercel only ever serves the canonical site over TLS; http canonicals get
-  // superseded by redirects and split the link equity.
-  const normalised =
-    isProduction && withScheme.startsWith("http://") && !withScheme.includes("localhost")
-      ? withScheme.replace(/^http:/, "https:")
-      : withScheme;
-  return normalised.replace(/\/$/, "");
+  return withScheme.replace(/\/$/, "");
+}
+
+// Canonical origin, in priority order: explicit APP_URL, then non-*.vercel.app
+// production domain, then canonical www.ghchikkis.com in production, then
+// preview VERCEL_URL, then localhost in dev/test. Without ignoring *.vercel.app
+// in production, Vercel's built-in VERCEL_PROJECT_PRODUCTION_URL points Google
+// canonicals, sitemap.xml and robots.txt at gh-chikkis.vercel.app.
+function appUrl(): string {
+  return resolveAppUrl(process.env);
 }
 
 export const env = {

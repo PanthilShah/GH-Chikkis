@@ -8,33 +8,52 @@ import {
   contentText,
   getPublishedContent,
 } from "@/lib/content";
-
+import { getReviewsSnapshot } from "@/lib/google-reviews";
+import { getSettings } from "@/lib/settings";
 import { pageMeta } from "@/lib/seo";
+import {
+  breadcrumbSchema,
+  faqSchema,
+  organizationSchema,
+} from "@/lib/structured-data";
 
 export const metadata: Metadata = pageMeta({
   title: "FAQs",
   description:
-    "Answers on ordering, prices, varieties, delivery across India, storage, ingredients and payment for handmade GH Chikkis chikki.",
+    "Answers on ordering, prices, pure jaggery & cow ghee ingredients, seven varieties, delivery across Ahmedabad, Gujarat, India & worldwide, storage and payment.",
   path: "/faqs",
+  keywords: [
+    "GH Chikkis FAQ",
+    "chikki storage shelf life",
+    "pure jaggery chikki delivery India",
+    "Ahmedabad kitchen visit chikki",
+  ],
 });
 
 export default async function FaqsPage() {
-  const content = await getPublishedContent("faqs");
+  const [content, settings, reviews] = await Promise.all([
+    getPublishedContent("faqs"),
+    getSettings(),
+    getReviewsSnapshot().catch(() => null),
+  ]);
   const faqs = contentFaqs(content, "faqs");
 
-  const faqSchema = {
+  const faqNode = faqSchema(faqs);
+  const schemaGraph = {
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faqs.map((faq) => ({
-      "@type": "Question",
-      name: faq.question,
-      acceptedAnswer: { "@type": "Answer", text: faq.answer },
-    })),
+    "@graph": [
+      organizationSchema({ business: settings.business, reviews }),
+      breadcrumbSchema([
+        { name: "Home", path: "/" },
+        { name: "FAQs", path: "/faqs" },
+      ]),
+      ...(faqNode ? [faqNode] : []),
+    ],
   };
 
   return (
     <>
-      {faqs.length > 0 ? <JsonLd data={faqSchema} /> : null}
+      <JsonLd data={schemaGraph} />
 
       <PageHeader
         title={contentText(content, "title")}
@@ -49,12 +68,14 @@ export default async function FaqsPage() {
             <div>
               <h2 className="display-s">Still have a question?</h2>
               <p className="mt-1 text-[0.9375rem] text-ink-soft">
-                Ask us directly and we will give you a real answer.
+                Ask us directly and we will be happy to help.
               </p>
             </div>
-            <Link href="/contact#enquiry" className="btn btn-solid shrink-0">
-              Contact us
-            </Link>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <Link href="/contact#enquiry" className="btn btn-solid">
+                Contact us
+              </Link>
+            </div>
           </div>
         </div>
       </section>

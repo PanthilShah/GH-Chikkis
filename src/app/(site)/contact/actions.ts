@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { z } from "zod";
 import { createEnquiry } from "@/lib/enquiries";
+import { getLocationGuide, getTypeGuide } from "@/lib/chikki-guides";
 import { getProductBySlug } from "@/lib/products";
 import { waLink } from "@/lib/phone";
 import { rateLimit, requestIp } from "@/lib/rate-limit";
@@ -29,6 +30,8 @@ const schema = z.object({
     .default(""),
   product: z.string().trim().max(120).default(""),
   packaging: z.string().trim().max(80).default(""),
+  location: z.string().trim().max(80).default(""),
+  chikkiType: z.string().trim().max(80).default(""),
   startedAt: z.string(),
   website: z.string().max(500).optional().default(""),
   turnstileToken: z.string().max(4096).optional().default(""),
@@ -93,8 +96,17 @@ export async function submitEnquiry(
       productLine = `${product.name}${packaging ? ` — ${packaging.label}` : ""}`;
     }
   }
+  const locationGuide = data.location ? getLocationGuide(data.location) : undefined;
+  const typeGuide = data.chikkiType ? getTypeGuide(data.chikkiType) : undefined;
+  const contextParts = [
+    productLine,
+    locationGuide ? `City: ${locationGuide.name}` : undefined,
+    typeGuide ? `Occasion: ${typeGuide.name}` : undefined,
+  ].filter(Boolean);
+  const contextSummary = contextParts.length > 0 ? contextParts.join(" · ") : undefined;
+
   let notes: string | undefined;
-  if (productLine) notes = `Website enquiry: ${productLine}`;
+  if (contextSummary) notes = `Website enquiry: ${contextSummary}`;
   if (data.details) {
     notes = [notes, data.details].filter(Boolean).join("\n");
   }
@@ -112,7 +124,7 @@ export async function submitEnquiry(
 
   const enquiryText = [
     `Hello GH Chikkis! Website enquiry from ${data.name.trim()}.`,
-    productLine ? `${productLine} · ${data.quantityKg} kg` : `${data.quantityKg} kg`,
+    contextSummary ? `${contextSummary} · ${data.quantityKg} kg` : `${data.quantityKg} kg`,
     data.details.trim(),
   ]
     .filter(Boolean)

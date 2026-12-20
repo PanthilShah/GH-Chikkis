@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { PageHeader } from "@/components/site/page-header";
+import { JsonLd } from "@/components/site/json-ld";
 import { Diamond } from "@/components/ui/diamond";
 import { brandLogoSrc, founderPhotos } from "@/lib/brand";
 import {
@@ -10,32 +11,66 @@ import {
   contentText,
   getPublishedContent,
 } from "@/lib/content";
-import { BRAND_COUPLET, BRAND_TAGLINE, pageMeta } from "@/lib/seo";
+import { getReviewsSnapshot } from "@/lib/google-reviews";
+import { getSettings } from "@/lib/settings";
+import { BRAND_COUPLET, BRAND_TAGLINE, absoluteUrl, pageMeta } from "@/lib/seo";
+import { breadcrumbSchema, organizationSchema } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageMeta({
   title: "Our Story",
   description:
-    "The family kitchen behind GH Chikkis: Gopi Shah and Himani Shah, the recipes they keep, and how a home habit became a handmade brand.",
+    "The family kitchen behind GH Chikkis: Gopi Shah and Himani Shah in Paldi, Ahmedabad, the pure jaggery and cow ghee recipes they keep, and how a home habit became a handmade brand since 2018.",
   path: "/our-story",
+  keywords: [
+    "GH Chikkis story",
+    "Gopi Shah Himani Shah chikki",
+    "homemade chikki Ahmedabad since 2018",
+    "Paldi Ahmedabad family kitchen chikki",
+  ],
 });
 
 const FACTS = [
   { label: "Founders", value: "Gopi Shah & Himani Shah" },
-  { label: "Kitchen", value: "Ahmedabad, Gujarat" },
+  { label: "Kitchen", value: "Paldi, Ahmedabad, Gujarat" },
   { label: "Made", value: "By hand, in small batches" },
   { label: "Established", value: "2018" },
 ];
 
 export default async function StoryPage() {
-  const content = await getPublishedContent("story");
+  const [content, settings, reviews] = await Promise.all([
+    getPublishedContent("story"),
+    getSettings(),
+    getReviewsSnapshot().catch(() => null),
+  ]);
   const storyParagraphs = contentParagraphs(content, "storyBody");
   const foundersParagraphs = contentParagraphs(content, "foundersBody");
   const timeline = contentSteps(content, "timeline");
   const photos = founderPhotos();
   const logoSrc = brandLogoSrc();
 
+  const schemaGraph = {
+    "@context": "https://schema.org",
+    "@graph": [
+      organizationSchema({ business: settings.business, logoSrc, reviews }),
+      breadcrumbSchema([
+        { name: "Home", path: "/" },
+        { name: "Our Story", path: "/our-story" },
+      ]),
+      {
+        "@type": "AboutPage",
+        name: "Our Story — GH Chikkis",
+        description:
+          "Founded in 2018 by sisters Gopi Shah and Himani Shah in Paldi, Ahmedabad, Gujarat.",
+        url: absoluteUrl("/our-story"),
+        inLanguage: "en-IN",
+      },
+    ],
+  };
+
   return (
     <>
+      <JsonLd data={schemaGraph} />
+
       <PageHeader
         eyebrow={contentText(content, "eyebrow")}
         title={contentText(content, "title")}
@@ -46,11 +81,9 @@ export default async function StoryPage() {
         <div className="grid gap-12 lg:grid-cols-[0.36fr_0.64fr] lg:gap-16">
           <aside className="lg:sticky lg:top-28 lg:self-start">
             {logoSrc ? (
-              // The Owner asked for the artwork to hold the space the big
-              // tagline used to fill. Without a logo file the words stand in.
               <Image
                 src={logoSrc}
-                alt=""
+                alt="GH Chikkis brand crest"
                 width={650}
                 height={876}
                 sizes="(min-width: 1024px) 30vw, 90vw"
@@ -161,7 +194,7 @@ export default async function StoryPage() {
           <Link href="/collection" className="btn btn-solid">
             Explore the collection
           </Link>
-          <Link href="/contact#enquiry" className="btn btn-outline">
+          <Link href="/contact#enquiry" className="btn btn-quiet">
             Ask us a question
           </Link>
         </div>

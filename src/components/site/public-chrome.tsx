@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { WhatsAppAssistant } from "@/components/site/whatsapp-assistant";
 import { AnalyticsConsent } from "@/components/site/analytics-consent";
 import { getPreviewingContent } from "@/lib/content";
-import { getSettings } from "@/lib/settings";
+import { defaultSettings, getSettings } from "@/lib/settings";
 import { brandLogoSrc } from "@/lib/brand";
 import { env } from "@/lib/env";
 import { waLink, WHATSAPP_GENERAL_MESSAGE } from "@/lib/phone";
@@ -45,8 +45,16 @@ export function PublicChrome({ children }: { children: ReactNode }) {
   );
 }
 
+async function safeSettings() {
+  try {
+    return await getSettings();
+  } catch {
+    return defaultSettings();
+  }
+}
+
 async function FooterChrome() {
-  const settings = await getSettings();
+  const settings = await safeSettings();
   const business = settings.business;
   return (
     <SiteFooter
@@ -61,7 +69,7 @@ async function FooterChrome() {
 }
 
 async function ChatBubbleChrome() {
-  const settings = await getSettings();
+  const settings = await safeSettings();
   const number = settings.business.whatsappNumber;
   if (!number) return null;
   return (
@@ -75,12 +83,13 @@ async function ChatBubbleChrome() {
 async function ConsentChrome() {
   if (!env.gaId) return null;
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  const number = (await getSettings()).business.whatsappNumber;
+  const number = (await safeSettings()).business.whatsappNumber;
   return <AnalyticsConsent gaId={env.gaId} nonce={nonce} raised={Boolean(number)} />;
 }
 
 async function DraftPreviewNotice() {
-  if (!(await getPreviewingContent())) return null;
+  const previewing = await getPreviewingContent().catch(() => false);
+  if (!previewing) return null;
   return (
     <>
       {/* Replaces the padding the banner used to force on <main>. */}

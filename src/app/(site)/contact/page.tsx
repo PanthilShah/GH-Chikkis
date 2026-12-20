@@ -3,12 +3,16 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { PageHeader } from "@/components/site/page-header";
 import { EnquiryForm } from "@/components/site/enquiry-form";
+import { JsonLd } from "@/components/site/json-ld";
+import { getLocationGuide, getTypeGuide } from "@/lib/chikki-guides";
 import { contentText, getPublishedContent } from "@/lib/content";
 import { env } from "@/lib/env";
+import { getReviewsSnapshot } from "@/lib/google-reviews";
 import { locationHref, locationLabel } from "@/lib/location";
 import { getProductBySlug } from "@/lib/products";
 import { getSettings } from "@/lib/settings";
-import { pageMeta } from "@/lib/seo";
+import { absoluteUrl, pageMeta } from "@/lib/seo";
+import { breadcrumbSchema, organizationSchema } from "@/lib/structured-data";
 import {
   formatPhoneDisplay,
   waLink,
@@ -18,20 +22,31 @@ import {
 export const metadata: Metadata = pageMeta({
   title: "Contact",
   description:
-    "Send a chikki enquiry to GH Chikkis — variety and quantity, in three short fields. We confirm availability, packaging and price directly with you.",
+    "Send a chikki enquiry to GH Chikkis in Paldi, Ahmedabad — variety and quantity, in three short fields. We confirm availability, packaging and price directly with you.",
   path: "/contact",
+  keywords: [
+    "GH Chikkis contact Ahmedabad",
+    "order handmade chikki Paldi Ahmedabad",
+    "chikki WhatsApp enquiry Gujarat",
+  ],
 });
 
 interface PageProps {
-  searchParams: Promise<{ product?: string; packaging?: string }>;
+  searchParams: Promise<{
+    product?: string;
+    packaging?: string;
+    location?: string;
+    type?: string;
+  }>;
 }
 
 export default async function ContactPage({ searchParams }: PageProps) {
-  const [content, settings, params, requestHeaders] = await Promise.all([
+  const [content, settings, params, requestHeaders, reviews] = await Promise.all([
     getPublishedContent("contact"),
     getSettings(),
     searchParams,
     headers(),
+    getReviewsSnapshot().catch(() => null),
   ]);
 
   const business = settings.business;
@@ -42,20 +57,58 @@ export default async function ContactPage({ searchParams }: PageProps) {
   const productSlug = typeof params.product === "string" ? params.product : "";
   const packagingLabel =
     typeof params.packaging === "string" ? params.packaging : "";
+  const locationSlug = typeof params.location === "string" ? params.location : "";
+  const typeSlug = typeof params.type === "string" ? params.type : "";
+
   const product = productSlug ? await getProductBySlug(productSlug) : null;
   const activeProduct = product && product.active ? product : null;
   const packaging =
     activeProduct?.packaging.find((option) => option.label === packagingLabel) ?? null;
-  const productContext = activeProduct
-    ? {
-        slug: activeProduct.slug,
-        packaging: packaging?.label ?? "",
-        label: `${activeProduct.name}${packaging ? ` — ${packaging.label}` : ""}`,
-      }
-    : null;
+  const locationGuide = locationSlug ? getLocationGuide(locationSlug) : undefined;
+  const typeGuide = typeSlug ? getTypeGuide(typeSlug) : undefined;
+
+  const contextLabels = [
+    activeProduct
+      ? `${activeProduct.name}${packaging ? ` — ${packaging.label}` : ""}`
+      : undefined,
+    locationGuide ? `Location: ${locationGuide.name}` : undefined,
+    typeGuide ? `Guide: ${typeGuide.name}` : undefined,
+  ].filter((part): part is string => Boolean(part));
+
+  const productContext =
+    contextLabels.length > 0
+      ? {
+          slug: activeProduct?.slug ?? "",
+          packaging: packaging?.label ?? "",
+          location: locationGuide?.slug,
+          chikkiType: typeGuide?.slug,
+          label: contextLabels.join(" · "),
+        }
+      : null;
+
+  const schemaGraph = {
+    "@context": "https://schema.org",
+    "@graph": [
+      organizationSchema({ business, reviews }),
+      breadcrumbSchema([
+        { name: "Home", path: "/" },
+        { name: "Contact", path: "/contact" },
+      ]),
+      {
+        "@type": "ContactPage",
+        name: "Contact & Enquiry — GH Chikkis Ahmedabad",
+        description:
+          "Enquiry page for handmade chikki orders, custom weights, and corporate gifting from Paldi, Ahmedabad.",
+        url: absoluteUrl("/contact"),
+        inLanguage: "en-IN",
+      },
+    ],
+  };
 
   return (
     <>
+      <JsonLd data={schemaGraph} />
+
       <PageHeader
         eyebrow="Contact"
         title={contentText(content, "title")}

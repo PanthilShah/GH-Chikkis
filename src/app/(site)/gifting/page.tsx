@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GiftingAtelier } from "@/components/site/gifting-atelier";
+import { JsonLd } from "@/components/site/json-ld";
 import {
   contentSections,
   getPublishedContent,
 } from "@/lib/content";
+import { getReviewsSnapshot } from "@/lib/google-reviews";
 import { getSettings } from "@/lib/settings";
 import { pageMeta } from "@/lib/seo";
+import { giftingGraph } from "@/lib/structured-data";
 import { waLink, WHATSAPP_BULK_MESSAGE } from "@/lib/phone";
 import {
   Award,
-  Package,
   Sparkles,
   Truck,
   Layers,
@@ -23,10 +25,16 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = pageMeta({
-  title: "The GH Chikki Gift Atelier | Bespoke Keepsake Gifting",
+  title: "Bulk & Corporate Gifting | GH Chikkis",
   description:
-    "An interactive bespoke gifting experience from Ahmedabad. Curate seven pure jaggery chikki varieties inside hand-carved Sheesham chests, blush lotus boxes, and jewel lacquer tins.",
+    "Order handmade pure jaggery chikki gift boxes from Ahmedabad for corporate gifting, Diwali, weddings, and bulk orders.",
   path: "/gifting",
+  keywords: [
+    "corporate chikki gifting Ahmedabad",
+    "Diwali chikki gift boxes Gujarat",
+    "wedding chikki hampers India",
+    "bulk chikki order Ahmedabad",
+  ],
 });
 
 const BENTO_FEATURES = [
@@ -43,13 +51,6 @@ const BENTO_FEATURES = [
     detail:
       "Enhance each gift with your organization's logo belly bands, metallic foil stamping, wax-sealed satin ribbons, and bespoke calligraphy greeting inserts.",
     badge: "Custom Branding",
-  },
-  {
-    icon: Package,
-    title: "Heirloom Keepsake Packaging",
-    detail:
-      "Hand-carved solid Sheesham wood chests, solid fluted brass lotus diyas, and jewel-toned lacquer tins designed to be treasured long after the sweets are enjoyed.",
-    badge: "Lasting Value",
   },
   {
     icon: Truck,
@@ -103,9 +104,10 @@ const OCCASION_META: Record<string, { icon: typeof Briefcase; note: string }> = 
 };
 
 export default async function GiftingPage() {
-  const [content, settings] = await Promise.all([
+  const [content, settings, reviews] = await Promise.all([
     getPublishedContent("gifting"),
     getSettings(),
+    getReviewsSnapshot().catch(() => null),
   ]);
   const sections = contentSections(content, "sections");
   const whatsappHref = settings.business.whatsappNumber
@@ -114,6 +116,7 @@ export default async function GiftingPage() {
 
   return (
     <div className="bg-paper min-h-screen text-ink">
+      <JsonLd data={giftingGraph({ business: settings.business, reviews })} />
       {/* ============================================================ */}
       {/*  HERO — Editorial, Spacious & Monumental                     */}
       {/* ============================================================ */}
@@ -128,7 +131,7 @@ export default async function GiftingPage() {
           {/* Eyebrow Pill */}
           <div className="inline-flex items-center gap-2 rounded-full border border-line-strong/60 bg-paper-raised px-4 py-1.5 text-[0.8125rem] font-semibold text-olive shadow-2xs">
             <span className="size-1.5 rounded-full bg-terracotta" />
-            <span>Bespoke Confectionery & Keepsake Packaging</span>
+            <span>Bulk &amp; Corporate Gifting</span>
           </div>
 
           {/* Monumental Headline */}
@@ -138,16 +141,16 @@ export default async function GiftingPage() {
 
           {/* Refined Subtitle */}
           <p className="mt-6 text-lg sm:text-xl text-ink-soft max-w-2xl mx-auto leading-relaxed text-pretty">
-            Every gifting order is planned around your occasion — from our seven signature chikki varieties and custom branding to hand-carved wooden chests and solid brass lotus diyas.
+            Every gifting order is planned around your occasion — choose your chikki varieties, tell us the quantity, and we will handle the rest.
           </p>
 
-          {/* Apple-Style CTA Buttons */}
+          {/* CTA Buttons */}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <a
-              href="#atelier-studio"
-              className="inline-flex items-center gap-2 rounded-full bg-olive px-6 py-3 text-[0.9375rem] font-semibold text-paper shadow-xs hover:bg-olive-deep hover:shadow-sm transition-all hover:scale-[1.02] cursor-pointer"
+              href="#gifting-form"
+              className="inline-flex items-center gap-2 rounded-full bg-olive px-6 py-3 text-[0.9375rem] font-semibold text-paper shadow-xs hover:bg-olive-deep hover:shadow-sm transition-all cursor-pointer"
             >
-              <span>Enter The Gift Atelier</span>
+              <span>Start Gifting Enquiry</span>
               <ArrowRight className="size-4" />
             </a>
             {whatsappHref ? (
@@ -163,29 +166,23 @@ export default async function GiftingPage() {
           </div>
 
           {/* Minimalist Trust Ribbon */}
-          <div className="mt-12 pt-8 border-t border-line/60 grid grid-cols-2 sm:grid-cols-4 gap-4 text-left">
-            <div className="flex items-center gap-2.5">
+          <div className="mt-12 pt-8 border-t border-line/60 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left max-w-2xl mx-auto">
+            <div className="flex items-center justify-center sm:justify-start gap-2.5">
               <Award className="size-4 shrink-0 text-brass" />
               <span className="text-[0.8125rem] font-medium text-ink-soft">
                 Handcrafted in Ahmedabad
               </span>
             </div>
-            <div className="flex items-center gap-2.5">
-              <Package className="size-4 shrink-0 text-olive" />
-              <span className="text-[0.8125rem] font-medium text-ink-soft">
-                Reusable Keepsake Chests
-              </span>
-            </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-center sm:justify-start gap-2.5">
               <Stamp className="size-4 shrink-0 text-terracotta" />
               <span className="text-[0.8125rem] font-medium text-ink-soft">
-                Custom Logo Bands & Seals
+                Custom Branding Available
               </span>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-center sm:justify-start gap-2.5">
               <Truck className="size-4 shrink-0 text-ink" />
               <span className="text-[0.8125rem] font-medium text-ink-soft">
-                Pan-India & Global Express
+                Pan-India &amp; Global Delivery
               </span>
             </div>
           </div>
@@ -213,7 +210,7 @@ export default async function GiftingPage() {
           </p>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-3">
           {BENTO_FEATURES.map((feat) => {
             const Icon = feat.icon;
             return (

@@ -9,12 +9,12 @@ import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 export function DeleteCustomer({
   id,
   name,
-  orderCount,
+  orderCount = 0,
   redirectTo,
 }: {
   id: string;
   name: string;
-  orderCount: number;
+  orderCount?: number;
   redirectTo?: string;
 }) {
   const router = useRouter();
@@ -42,12 +42,8 @@ export function DeleteCustomer({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        disabled={pending || orderCount > 0}
-        title={
-          orderCount > 0
-            ? "This customer has orders. Archive the profile instead."
-            : `Delete ${name}`
-        }
+        disabled={pending}
+        title={`Delete ${name}`}
         className="btn btn-quiet btn-sm text-terracotta disabled:opacity-40"
       >
         <Trash2 aria-hidden="true" className="size-4" />
@@ -61,7 +57,11 @@ export function DeleteCustomer({
       <ConfirmDialog
         open={open}
         title={`Delete ${name}?`}
-        body="The profile and its consent record are removed for good. This cannot be undone."
+        body={
+          orderCount > 0
+            ? `The profile and its consent record will be removed permanently. Existing orders (${orderCount}) will retain their customer snapshot. This cannot be undone.`
+            : "The profile and its consent record are removed for good. This cannot be undone."
+        }
         confirmLabel="Delete customer"
         pending={pending}
         onCancel={() => setOpen(false)}

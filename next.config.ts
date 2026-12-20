@@ -23,16 +23,49 @@ const nextConfig: NextConfig = {
     // on a page costs a trip to the function region. Five minutes at the edge
     // with a day of stale-serving keeps repeat visits instant while a swapped
     // picture still lands on the next fetch after the window opens.
-    ...["products", "brand", "ingredients", "templates", "uploads", "process"].map((dir) => ({
-      source: `/${dir}/:path*`,
+    ...["products", "brand", "ingredients", "gifting", "templates", "uploads", "process"].map(
+      (dir) => ({
+        source: `/${dir}/:path*`,
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=0, s-maxage=300, stale-while-revalidate=86400",
+          },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      }),
+    ),
+    {
+      source: "/((?!admin|api|login|_next).*)",
       headers: [
         {
-          key: "Cache-Control",
-          value: "public, max-age=0, s-maxage=300, stale-while-revalidate=86400",
+          key: "Link",
+          value: '</llms.txt>; rel="alternate"; type="text/markdown"; title="LLMs.txt"',
         },
-        { key: "X-Content-Type-Options", value: "nosniff" },
       ],
-    })),
+    },
+  ],
+  redirects: async () => [
+    {
+      source: "/lllms.txt",
+      destination: "/llms.txt",
+      permanent: true,
+    },
+    {
+      source: "/chikkis",
+      destination: "/chikki",
+      permanent: true,
+    },
+  ],
+  rewrites: async () => [
+    {
+      source: "/.well-known/llms.txt",
+      destination: "/llms.txt",
+    },
+    {
+      source: "/.well-known/llms-full.txt",
+      destination: "/llms-full.txt",
+    },
   ],
   experimental: {
     serverActions: {
@@ -52,7 +85,7 @@ const nextConfig: NextConfig = {
     "/": ["./public/brand/**"],
     // The link-preview card reads its type and photograph off disk, and Vercel
     // only bundles files it can see a dependency on.
-    "/og": ["./src/assets/fonts/**", "./public/products/**"],
+    "/og": ["./src/assets/fonts/**", "./public/products/**", "./public/gifting/**"],
   },
   turbopack: {
     rules: {

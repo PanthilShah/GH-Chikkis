@@ -13,18 +13,34 @@ import {
   contentText,
   getPublishedContentPages,
 } from "@/lib/content";
+import { getReviewsSnapshot } from "@/lib/google-reviews";
 import { listActiveProducts } from "@/lib/products";
 import { getSettings } from "@/lib/settings";
-import { BRAND_COUPLET, pageMeta, absoluteUrl } from "@/lib/seo";
+import { BRAND_COUPLET, pageMeta } from "@/lib/seo";
+import {
+  breadcrumbSchema,
+  organizationSchema,
+  productListSchema,
+  websiteSchema,
+} from "@/lib/structured-data";
 import { brandLogoSrc } from "@/lib/brand";
 import { waLink, WHATSAPP_GENERAL_MESSAGE } from "@/lib/phone";
-import { env } from "@/lib/env";
 import type { Product } from "@/lib/types";
 
 export const metadata: Metadata = pageMeta({
   description:
-    "Two sisters, one family kitchen in Ahmedabad. Seven chikki varieties made by hand — groundnut, til, dry fruit, coconut, mamra and daliya.",
+    "Two sisters, one family kitchen in Paldi, Ahmedabad. Seven pure jaggery & Amul cow ghee chikki varieties made by hand — zero refined sugar or glucose. Delivered across Ahmedabad, Gujarat & India.",
   path: "/",
+  keywords: [
+    "GH Chikkis",
+    "best chikki in Ahmedabad",
+    "homemade chikki Ahmedabad",
+    "best chikki in Gujarat",
+    "pure jaggery chikki India",
+    "Amul cow ghee chikki",
+    "groundnut chikki Ahmedabad",
+    "dry fruit chikki gift box",
+  ],
 });
 
 const FEATURED_SLUGS = ["groundnut-chikki", "dry-fruit-chikki", "coconut-chikki"];
@@ -38,10 +54,11 @@ function pickFeatured(products: Product[]): Product[] {
 }
 
 export default async function HomePage() {
-  const [[content, processContent], products, settings] = await Promise.all([
+  const [[content, processContent], products, settings, reviews] = await Promise.all([
     getPublishedContentPages(["home", "process"]),
     listActiveProducts(),
     getSettings(),
+    getReviewsSnapshot().catch(() => null),
   ]);
 
   const business = settings.business;
@@ -53,40 +70,21 @@ export default async function HomePage() {
   const storyParagraphs = contentParagraphs(content, "storyBody").slice(0, 2);
   const steps = contentSteps(processContent, "steps").slice(0, 5);
 
-  const organization = {
+  const schemaGraph = {
     "@context": "https://schema.org",
-    "@type": "Organization",
-    name: business.name,
-    url: env.appUrl,
-    description:
-      "A family-run, homemade chikki brand in Ahmedabad, Gujarat, run by sisters Gopi Shah and Himani Shah.",
-    foundingDate: "2018",
-    founder: [
-      { "@type": "Person", name: "Gopi Shah" },
-      { "@type": "Person", name: "Himani Shah" },
+    "@graph": [
+      organizationSchema({ business, logoSrc, reviews }),
+      websiteSchema(business),
+      breadcrumbSchema([{ name: "Home", path: "/" }]),
+      ...(products.length > 0
+        ? [productListSchema("GH Chikkis Signature Collection", products)]
+        : []),
     ],
-    ...(logoSrc ? { logo: absoluteUrl(logoSrc) } : {}),
-    ...(business.email ? { email: business.email } : {}),
-    ...(business.instagramUrl ? { sameAs: [business.instagramUrl] } : {}),
-    address: {
-      "@type": "PostalAddress",
-      addressLocality: business.city,
-      addressRegion: business.state,
-      addressCountry: "IN",
-    },
-  };
-
-  const website = {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: business.name,
-    url: env.appUrl,
   };
 
   return (
     <>
-      <JsonLd data={organization} />
-      <JsonLd data={website} />
+      <JsonLd data={schemaGraph} />
 
       <section className="relative overflow-hidden">
         <div
@@ -109,7 +107,7 @@ export default async function HomePage() {
               <Link href="/collection" className="btn btn-solid">
                 Explore the collection
               </Link>
-              <Link href="/our-story" className="btn btn-outline">
+              <Link href="/our-story" className="btn btn-quiet">
                 Our story
               </Link>
             </div>
@@ -189,7 +187,7 @@ export default async function HomePage() {
             <div className="mt-6 flex items-center gap-3 text-paper/50">
               <Dash className="bg-paper/50" />
               <span className="text-[0.75rem] uppercase tracking-[0.16em]">
-                Ahmedabad, Gujarat
+                Paldi, Ahmedabad · Gujarat
               </span>
             </div>
           </div>

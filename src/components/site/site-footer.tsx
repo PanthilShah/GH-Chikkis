@@ -190,6 +190,12 @@ export function SiteFooter({
             <Link href="/terms" className="transition-colors hover:text-paper">
               Terms
             </Link>
+            <a href="/llms.txt" className="transition-colors hover:text-paper">
+              LLMs.txt
+            </a>
+            <a href="/sitemap.xml" className="transition-colors hover:text-paper">
+              Sitemap
+            </a>
             <Link href="/admin" className="transition-colors hover:text-paper">
               Staff sign in
             </Link>
